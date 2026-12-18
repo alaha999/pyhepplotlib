@@ -72,6 +72,7 @@ class Plotter:
         self.h_data = None
         self.h_err = None
         self.h_ratio = None
+        self.g_ratio = None
         self.yerr_ratio = None
         self.mainleg = None
         self.ratioleg = None
@@ -468,6 +469,7 @@ class Plotter:
         showStat=False,
         include_underflow=True,
         include_overflow=True,
+        poisson=True,
 
     ):
         if not self.histogram:
@@ -601,7 +603,7 @@ class Plotter:
             hist.Draw(drawOption if index == 0 and self.h_stack is None else f"{drawOption} SAME")
 
         if self.h_data is not None:
-            self.h_data.SetBinErrorOption(ROOT.TH1.EBinErrorOpt.kPoisson)
+            self.h_data.SetBinErrorOption(ROOT.TH1.EBinErrorOpt.kPoisson if poisson else ROOT.TH1.EBinErrorOpt.kNormal)
             self.h_data.GetXaxis().SetRangeUser(*self.xrange)
             self.h_data.GetYaxis().SetRangeUser(*self.yrange)
             if self.h_stack is None and not signals:
@@ -625,51 +627,86 @@ class Plotter:
         if self.h_totbkg is None:
             self.h_totbkg = self._create_placeholder(work[0][3])
 
+        # Draw Ratio Panel
+        # Ratio panel
         self.ratioPad.cd()
-        if self.h_data is not None:
-            self.h_ratio = clone_histogram(self.h_data, unique_name("h_ratio"))
-            self.h_ratio.Divide(self.h_totbkg)
-        else:
-            self.h_ratio = clone_histogram(self.h_totbkg, unique_name("h_ratio"))
-            self.h_ratio.SetMarkerSize(0)
-            self.h_ratio.SetFillColor(0)
-            self.h_ratio.SetLineColor(ROOT.kGray + 1)
-            self.h_ratio.SetLineStyle(ROOT.kDotted)
-            for i in range(1, self.h_ratio.GetNbinsX() + 1):
-                self.h_ratio.SetBinContent(i, 1)
-                self.h_ratio.SetBinError(i, 0)
+        reference = self.h_totbkg if self.h_totbkg is not None else work[0][3]
+
+        self.h_ratio = clone_histogram(reference, unique_name("h_ratio"))
+        self.h_ratio.Reset("ICES")
+        self.h_ratio.SetMinimum(self.yrange_ratio[0])
+        self.h_ratio.SetMaximum(self.yrange_ratio[1])
 
         ratio_style(self.h_ratio, self.xlabel, self.ylabel_ratio)
         scale_axis_fonts(self.h_ratio, self._font_scale(), ratio=True)
         self.h_ratio.GetXaxis().SetRangeUser(*self.xrange)
-        self.h_ratio.GetYaxis().SetRangeUser(*self.yrange_ratio)
-        self.h_ratio.GetXaxis().SetTickSize(0.08)
 
-        if self.h_data is not None:
+        # Data/MC ratio with data statistical uncertainties only.
+        if self.h_data is not None and self.h_totbkg is not None:
+            self.g_ratio = ROOT.TGraphAsymmErrors()
+            self.g_ratio.SetName(unique_name("g_ratio"))
+
+            axis = self.h_ratio.GetXaxis()
+            for i in range(axis.GetFirst(), axis.GetLast() + 1):
+                d = self.h_data.GetBinContent(i)
+                m = self.h_totbkg.GetBinContent(i)
+
+                if m <= 0:
+                    continue
+
+                x = self.h_data.GetBinCenter(i)
+                j = self.g_ratio.GetN()
+
+                err_low = self.h_data.GetBinErrorLow(i) / m
+                err_up = self.h_data.GetBinErrorUp(i) / m
+
+                self.g_ratio.SetPoint(j, x, d / m)
+                self.g_ratio.SetPointError(j, 0., 0., err_low, err_up)
+
+                # Retain the histogram representation for compatibility.
+                self.h_ratio.SetBinContent(i, d / m)
+                self.h_ratio.SetBinError(i, self.h_data.GetBinError(i) / m)
+
+            self.g_ratio.SetMarkerStyle(self.h_data.GetMarkerStyle())
+            self.g_ratio.SetMarkerSize(self.h_data.GetMarkerSize())
+            self.g_ratio.SetMarkerColor(self.h_data.GetMarkerColor())
+            self.g_ratio.SetLineColor(self.h_data.GetLineColor())
+
+        else:
+            self.h_ratio.SetMarkerSize(0)
+            self.h_ratio.SetFillColor(0)
+            self.h_ratio.SetLineColor(ROOT.kGray + 1)
+            self.h_ratio.SetLineStyle(ROOT.kDotted)
+
             for i in range(1, self.h_ratio.GetNbinsX() + 1):
-                if not self.h_ratio.GetBinContent(i):
-                    self.h_ratio.SetBinError(i, 0.000001)
-                    self.h_ratio.SetBinContent(i, -10)
+                self.h_ratio.SetBinContent(i, 1.)
+                self.h_ratio.SetBinError(i, 0.)
 
-        self.yerr_ratio = mc_uncertainty_band_ratio(self.h_totbkg)
-        ratio_style(self.yerr_ratio, self.xlabel, self.ylabel_ratio)
-        self.yerr_ratio.SetLineWidth(100)
-        self.yerr_ratio.SetMarkerSize(0)
-        self.yerr_ratio.SetFillStyle(unc_fstyle)
-        self.yerr_ratio.SetFillColor(root_value(unc_fcolor))
-        self.yerr_ratio.GetYaxis().SetRangeUser(*self.yrange_ratio)
-        self.yerr_ratio.GetXaxis().SetLimits(*self.xrange)
+        # Draw ratio axes.
+        self.h_ratio.Draw("AXIS" if self.g_ratio is not None else "HIST")
 
-        self.h_ratio.DrawCopy("E1X0")
-        self.yerr_ratio.Draw("E2 SAME")
-        self.h_ratio.DrawCopy("E1X0 SAME")
+        # MC statistical uncertainty band.
+        if self.h_totbkg is not None:
+            self.yerr_ratio = mc_uncertainty_band_ratio(self.h_totbkg)
+            self.yerr_ratio.SetLineWidth(100)
+            self.yerr_ratio.SetMarkerSize(0)
+            self.yerr_ratio.SetFillStyle(unc_fstyle)
+            self.yerr_ratio.SetFillColor(root_value(unc_fcolor))
+
+            if self.yerr_ratio.GetN():
+                self.yerr_ratio.Draw("2 SAME")
+
+        # Draw data points above the uncertainty band.
+        if self.g_ratio is not None and self.g_ratio.GetN():
+            self.g_ratio.Draw("PZ SAME")
+
         self.ratioPad.SetTickx(1)
         ROOT.gPad.RedrawAxis()
         self._draw_frame_edges(self.ratioPad)
         self.ratioPad.Update()
         self.canvas.Update()
         self.canvas.Draw()
-        return self.canvas
+        return self.canvas        
 
     ##Draw2D
     def Draw2D(
