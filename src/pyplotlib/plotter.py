@@ -73,6 +73,7 @@ class Plotter:
         self.h_err = None
         self.h_ratio = None
         self.g_ratio = None
+        self.ratio_frame = None
         self.yerr_ratio = None
         self.mainleg = None
         self.ratioleg = None
@@ -460,8 +461,8 @@ class Plotter:
         ratio_logY=False,
         truncate_xrange=False,
         rebin=1,
-        unc_fstyle=1003,
-        unc_fcolor=ROOT.kGray,
+        unc_fstyle=3354,
+        unc_fcolor=ROOT.kGray+2,
         extraTextOffset=0.08,
         sigLegStyle="lf",
         drawOption="HIST",
@@ -512,7 +513,8 @@ class Plotter:
                 self.h_totbkg.Add(item[3])
 
             self.h_err = clone_histogram(self.h_totbkg, unique_name("MC_uncertainty"))
-            self.h_err.SetFillColorAlpha(root_value(unc_fcolor) + 1, 0.6)
+            self.h_err.SetFillColor(root_value(unc_fcolor))
+            #self.h_err.SetFillColorAlpha(root_value(unc_fcolor) + 1, 0.6)
             self.h_err.SetFillStyle(unc_fstyle)
             self.h_err.SetMarkerStyle(0)
             self.h_err.SetLineWidth(0)
@@ -632,22 +634,28 @@ class Plotter:
         self.ratioPad.cd()
         reference = self.h_totbkg if self.h_totbkg is not None else work[0][3]
 
-        self.h_ratio = clone_histogram(reference, unique_name("h_ratio"))
-        self.h_ratio.Reset("ICES")
-        self.h_ratio.SetMinimum(self.yrange_ratio[0])
-        self.h_ratio.SetMaximum(self.yrange_ratio[1])
+        # Independent frame for ratio axes.
+        self.ratio_frame = clone_histogram(reference, unique_name("ratio_frame"))
+        self.ratio_frame.Reset("ICES")
+        self.ratio_frame.SetMinimum(self.yrange_ratio[0])
+        self.ratio_frame.SetMaximum(self.yrange_ratio[1])
 
-        ratio_style(self.h_ratio, self.xlabel, self.ylabel_ratio)
-        scale_axis_fonts(self.h_ratio, self._font_scale(), ratio=True)
-        self.h_ratio.GetXaxis().SetRangeUser(*self.xrange)
+        ratio_style(self.ratio_frame, self.xlabel, self.ylabel_ratio)
+        scale_axis_fonts(self.ratio_frame, self._font_scale(), ratio=True)
+        self.ratio_frame.GetXaxis().SetRangeUser(*self.xrange)
 
-        # Data/MC ratio with data statistical uncertainties only.
+        # Retain histogram representation for compatibility.
+        self.h_ratio = clone_histogram(self.ratio_frame, unique_name("h_ratio"))
+
+        axis = self.ratio_frame.GetXaxis()
+        first, last = axis.GetFirst(), axis.GetLast()
+
+        # Data/MC ratio with asymmetric data uncertainties.
         if self.h_data is not None and self.h_totbkg is not None:
             self.g_ratio = ROOT.TGraphAsymmErrors()
             self.g_ratio.SetName(unique_name("g_ratio"))
 
-            axis = self.h_ratio.GetXaxis()
-            for i in range(axis.GetFirst(), axis.GetLast() + 1):
+            for i in range(first, last + 1):
                 d = self.h_data.GetBinContent(i)
                 m = self.h_totbkg.GetBinContent(i)
 
@@ -663,7 +671,6 @@ class Plotter:
                 self.g_ratio.SetPoint(j, x, d / m)
                 self.g_ratio.SetPointError(j, 0., 0., err_low, err_up)
 
-                # Retain the histogram representation for compatibility.
                 self.h_ratio.SetBinContent(i, d / m)
                 self.h_ratio.SetBinError(i, self.h_data.GetBinError(i) / m)
 
@@ -673,22 +680,17 @@ class Plotter:
             self.g_ratio.SetLineColor(self.h_data.GetLineColor())
 
         else:
-            self.h_ratio.SetMarkerSize(0)
-            self.h_ratio.SetFillColor(0)
-            self.h_ratio.SetLineColor(ROOT.kGray + 1)
-            self.h_ratio.SetLineStyle(ROOT.kDotted)
-
             for i in range(1, self.h_ratio.GetNbinsX() + 1):
                 self.h_ratio.SetBinContent(i, 1.)
                 self.h_ratio.SetBinError(i, 0.)
 
         # Draw ratio axes.
-        self.h_ratio.Draw("AXIS" if self.g_ratio is not None else "HIST")
+        self.ratio_frame.Draw("AXIS")
 
-        # MC statistical uncertainty band.
+        # Draw MC statistical uncertainty band.
         if self.h_totbkg is not None:
             self.yerr_ratio = mc_uncertainty_band_ratio(self.h_totbkg)
-            self.yerr_ratio.SetLineWidth(100)
+            self.yerr_ratio.SetLineWidth(0)
             self.yerr_ratio.SetMarkerSize(0)
             self.yerr_ratio.SetFillStyle(unc_fstyle)
             self.yerr_ratio.SetFillColor(root_value(unc_fcolor))
@@ -696,7 +698,17 @@ class Plotter:
             if self.yerr_ratio.GetN():
                 self.yerr_ratio.Draw("2 SAME")
 
-        # Draw data points above the uncertainty band.
+        # Draw the unity reference line.
+        xmin = axis.GetBinLowEdge(first)
+        xmax = axis.GetBinUpEdge(last)
+
+        self.ratio_line = ROOT.TLine(xmin, 1., xmax, 1.)
+        self.ratio_line.SetLineColor(ROOT.kBlack)
+        self.ratio_line.SetLineStyle(ROOT.kDashed)
+        self.ratio_line.SetLineWidth(2)
+        self.ratio_line.Draw("SAME")
+
+        # Draw Data/MC points in the foreground.
         if self.g_ratio is not None and self.g_ratio.GetN():
             self.g_ratio.Draw("PZ SAME")
 
@@ -706,8 +718,8 @@ class Plotter:
         self.ratioPad.Update()
         self.canvas.Update()
         self.canvas.Draw()
-        return self.canvas        
-
+        return self.canvas
+    
     ##Draw2D
     def Draw2D(
         self,

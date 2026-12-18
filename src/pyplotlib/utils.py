@@ -140,23 +140,27 @@ def truncate_histogram(h_orig, xmin, xmax, new_name=None):
 
     return h_new
 
-
 def mc_uncertainty_band_ratio(h_mc):
     unc_band = ROOT.TGraphAsymmErrors()
     unc_band.SetName(unique_name("unc_band_ratio"))
-    unc_band.SetTitle("Ratio panel Uncertainty Band")
+    unc_band.SetTitle("Ratio panel MC statistical uncertainty")
 
     for i in range(1, h_mc.GetNbinsX() + 1):
         mc_val = h_mc.GetBinContent(i)
         mc_err = h_mc.GetBinError(i)
+
+        if mc_val <= 0:
+            continue
+
         x = h_mc.GetBinCenter(i)
-        width = h_mc.GetBinWidth(i) / 2.0
-        rel_err = mc_err / mc_val if mc_val > 0 else 0.0
-        unc_band.SetPoint(i - 1, x, 1.0)
-        unc_band.SetPointError(i - 1, width, width, rel_err, rel_err)
+        width = h_mc.GetBinWidth(i) / 2.
+        rel_err = mc_err / mc_val
+        j = unc_band.GetN()
+
+        unc_band.SetPoint(j, x, 1.)
+        unc_band.SetPointError(j, width, width, rel_err, rel_err)
 
     return unc_band
-
 
 def axis_edges_2d(axis):
     """All actual axis edges, including variable-width ROOT axes."""
