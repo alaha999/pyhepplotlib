@@ -213,6 +213,7 @@ class Plotter:
         # Kept before rebin/truncation; hist() already applied scaling/density.
         return {label: self._full_yield(h) for label, _, _, h, _ in self.histogram}
 
+    # TH1 histograms
     def hist(
         self,
         histo,
@@ -227,14 +228,23 @@ class Plotter:
         scale=1.0,
         density=False,
         isData=False,
+        fillalpha=1.0,
     ):
-        # Store a detached private clone. The caller's TH1 is never modified.
+        if not 0. <= fillalpha <= 1.:
+            raise ValueError("fillalpha must be between 0 and 1")
+
+        # Store a detached private clone.
         h = clone_histogram(histo)
         h.SetLineWidth(0 if stack else lwidth)
         h.SetLineColor(root_value(color))
         h.SetLineStyle(root_value(lstyle))
+
         if fill:
-            h.SetFillColor(root_value(color))
+            if fillalpha == 1.:
+                h.SetFillColor(root_value(color))
+            else:
+                h.SetFillColorAlpha(root_value(color), fillalpha)
+
         if isData:
             h.SetMarkerSize(ls)
             h.SetMarkerStyle(20)
@@ -253,10 +263,7 @@ class Plotter:
             self.xrange = (axis.GetBinLowEdge(1), axis.GetBinUpEdge(h.GetNbinsX()))
 
         if self.debug:
-            print(
-                f"xmin={h.GetXaxis().GetBinLowEdge(1)}/nbins={h.GetNbinsX()}"
-                f"/xmax={h.GetXaxis().GetBinUpEdge(h.GetNbinsX())}"
-            )
+            print(f"xmin={h.GetXaxis().GetBinLowEdge(1)}/nbins={h.GetNbinsX()}/xmax={h.GetXaxis().GetBinUpEdge(h.GetNbinsX())}")
 
         self.histogram.append([label, stack, isData, h, legendStyle])
         return h
