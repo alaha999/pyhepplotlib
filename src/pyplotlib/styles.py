@@ -2,28 +2,26 @@ import ROOT
 
 
 def pad_style(pad, rpad=None, pubstyle=False):
-    left, right = 0.12, 0.05 if pubstyle else 0.30
+    left, right = 0.14, 0.05 if pubstyle else 0.25
 
     pad.SetLeftMargin(left)
     pad.SetRightMargin(right)
-    pad.SetTopMargin(0.09)
-    pad.SetBottomMargin(0.01 if rpad else 0.13)
-    pad.SetTickx(1)
-    pad.SetTicky(1)
+    pad.SetTopMargin(0.06)
+    pad.SetBottomMargin(0.025 if rpad is not None else 0.13)
+    pad.SetTicks(1, 1)
 
     if rpad is not None:
         rpad.SetLeftMargin(left)
         rpad.SetRightMargin(right)
-        rpad.SetTopMargin(0.04)
+        rpad.SetTopMargin(0.035)
         rpad.SetBottomMargin(0.35)
-        rpad.SetTickx(1)
-        rpad.SetTicky(1)
+        rpad.SetTicks(1, 1)
 
     for p in (pad, rpad):
         if p is None: continue
-        p.SetFrameLineWidth(3)
+        p.SetFrameLineWidth(2)
         p.SetFrameLineColor(ROOT.kBlack)
-
+        
 
 def stack_style(h, ylabel="Events"):
     h.GetYaxis().SetTitle(ylabel)
@@ -61,7 +59,7 @@ def ratio_style(h, xlabel="X", ylabel="obs/exp"):
     h.GetYaxis().SetTitleOffset(1.6)
     h.GetYaxis().SetLabelFont(43)
     h.GetYaxis().SetLabelSize(14)
-    h.GetYaxis().SetNdivisions(503)
+    h.GetYaxis().SetNdivisions(505)
     h.GetXaxis().SetTickSize(0.08)
     h.GetYaxis().SetTickSize(0.045)
     h.SetTitle("")
@@ -132,15 +130,16 @@ def atlas_labels():
     lumi.SetTextSize(0.044)
     return experiment, extra, lumi
 
-
 def scale_axis_fonts(h, scale=1.0, ratio=False):
-    """Scale pixel-sized axis fonts on each Draw (not a resize callback)."""
     x, y = h.GetXaxis(), h.GetYaxis()
-    x.SetTitleSize(24 * scale)
-    x.SetLabelSize((17 if ratio else 0) * scale)
-    y.SetTitleSize(22 * scale)
-    y.SetLabelSize((17 if ratio else 18) * scale)
 
+    x.SetTitleSize((28 if ratio else 0) * scale)
+    x.SetLabelSize((22 if ratio else 0) * scale)
+    y.SetTitleSize(26 * scale)
+    y.SetLabelSize(22 * scale)
+
+    x.SetTitleOffset(1.10)
+    y.SetTitleOffset(1.50)
 
 def graph_style(
     graph,

@@ -55,7 +55,7 @@ class Plotter:
         self._graph_y_user_set = False
         self._graph_ratio_y_user_set = False
 
-        self._legend_pos = [0.70, 0.01, 0.99, 0.86]
+        self._legend_pos = [0.65, 0.01, 0.94, 0.90] if self.pubStyle else [0.76, 0.01, 0.99, 0.90]
         self._legend_fontsize = 0.03
         self._legend_col = 1
 
@@ -121,10 +121,7 @@ class Plotter:
         print("Luminosity: ", self.lumi)
         print("PubStyle  : ", self.pubStyle)
 
-    def figure(self, canvName="can", w=800, h=700):
-        if self.pubStyle:
-            w, h = 600, 600
-
+    def figure(self, canvName="can", w=800, h=800):
         self.canvas = ROOT.TCanvas(unique_name(canvName), "canvas", w, h)
         ROOT.gStyle.SetOptStat(0)
         ratio_size = 0.30
@@ -147,7 +144,7 @@ class Plotter:
         self.yrange_ratio = (0, 2)
         self._graph_ratio_y_user_set = False
         self.extraTextCaption = []
-        self._legend_pos = [0.70, 0.01, 0.99, 0.86]
+        self._legend_pos = [0.65, 0.01, 0.94, 0.90] if self.pubStyle else [0.76, 0.01, 0.99, 0.90]        
         self._legend_fontsize = 0.03
         self._legend_col = 1
         self._reset_draw_state()
@@ -159,12 +156,11 @@ class Plotter:
         self._legend_fontsize = fontsize
         self._legend_col = col
         return self
-
+    
     def _font_scale(self):
-        # Applied on Draw; stable for normal canvas sizes.
         if self.canvas is None:
             return 1.0
-        return max(1.0, min(1.5, min(self.canvas.GetWw() / 800., self.canvas.GetWh() / 600.)))
+        return max(0.75, min(1.5, min(self.canvas.GetWw() / 800., self.canvas.GetWh() / 800.)))
 
     def _make_legend(self, n_entries=0, header=False):
         pos = self._legend_pos
@@ -225,7 +221,7 @@ class Plotter:
         stack=False,
         fill=False,
         lwidth=2,
-        ls=0.7,
+        ls=0.9,
         lstyle="ROOT.kSolid",
         legendStyle="lf",
         scale=1.0,
@@ -241,7 +237,9 @@ class Plotter:
             h.SetFillColor(root_value(color))
         if isData:
             h.SetMarkerSize(ls)
-            h.SetMarkerStyle(8)
+            h.SetMarkerStyle(20)
+            h.SetMarkerColor(ROOT.kBlack)
+            h.SetLineColor(ROOT.kBlack)
 
         if density:
             integral = h.Integral()
@@ -1002,7 +1000,7 @@ class Plotter:
             right = round(pad.GetRightMargin(), 2)
         elif self.experiment == "ATLAS":
             exp, extra, lumi = atlas_labels()
-            y = 0.825
+            y = 0.87 #0.825
             left = round(pad.GetLeftMargin(), 2) + 0.03
             right = round(pad.GetRightMargin(), 2)
         else:
