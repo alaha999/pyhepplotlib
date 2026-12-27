@@ -50,7 +50,7 @@ def style(experiment="CMS", lumi=0, year=0, energy="13 TeV", extraText="Internal
         _apply_style(_plot)
 
 
-def figure(canvName="can", w=800, h=800):
+def figure(canvName="can", w=None, h=800):
     global _plot
 
     if _plot is not None: _plot.close()

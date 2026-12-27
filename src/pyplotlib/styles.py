@@ -2,67 +2,70 @@ import ROOT
 
 
 def pad_style(pad, rpad=None, pubstyle=False):
-    left, right = 0.14, 0.05 if pubstyle else 0.25
+    left, right = (0.14, 0.05) if pubstyle else (0.105, 0.28)
 
     pad.SetLeftMargin(left)
     pad.SetRightMargin(right)
-    pad.SetTopMargin(0.06)
-    pad.SetBottomMargin(0.025 if rpad is not None else 0.13)
+    pad.SetTopMargin(0.11)
+    pad.SetBottomMargin(0.015 if rpad is not None else 0.13)
     pad.SetTicks(1, 1)
 
     if rpad is not None:
         rpad.SetLeftMargin(left)
         rpad.SetRightMargin(right)
-        rpad.SetTopMargin(0.035)
+        rpad.SetTopMargin(0.025)
         rpad.SetBottomMargin(0.35)
         rpad.SetTicks(1, 1)
 
     for p in (pad, rpad):
         if p is None: continue
-        p.SetFrameLineWidth(2)
+        p.SetFrameLineWidth(3)
         p.SetFrameLineColor(ROOT.kBlack)
         
-
 def stack_style(h, ylabel="Events"):
     h.GetYaxis().SetTitle(ylabel)
     h.GetYaxis().CenterTitle()
+
     h.GetXaxis().SetTitleFont(43)
-    h.GetXaxis().SetTitleSize(20)
-    h.GetXaxis().SetTitleOffset(0.8)
+    h.GetXaxis().SetTitleSize(0)
     h.GetXaxis().SetLabelFont(43)
     h.GetXaxis().SetLabelSize(0)
-    h.GetXaxis().SetNdivisions(513)
-    h.GetXaxis().SetTickSize(0.05)
+    h.GetXaxis().SetNdivisions(510)
+    h.GetXaxis().SetTickSize(0.025)
+
     h.GetYaxis().SetTitleFont(43)
-    h.GetYaxis().SetTitleSize(18)
-    h.GetYaxis().SetTitleOffset(1.7)
+    h.GetYaxis().SetTitleSize(24)
+    h.GetYaxis().SetTitleOffset(1.55)
     h.GetYaxis().SetLabelFont(43)
-    h.GetYaxis().SetLabelSize(15)
+    h.GetYaxis().SetLabelSize(20)
     h.GetYaxis().SetNdivisions(510)
-    h.GetYaxis().SetTickSize(0.035)
+    h.GetYaxis().SetTickSize(0.020)
+
     h.SetTitle("")
-
-
+    
 def ratio_style(h, xlabel="X", ylabel="obs/exp"):
     h.GetXaxis().SetTitle(xlabel)
     h.GetYaxis().SetTitle(ylabel)
     h.GetXaxis().CenterTitle()
     h.GetYaxis().CenterTitle()
+
     h.GetXaxis().SetTitleFont(43)
-    h.GetXaxis().SetTitleSize(20)
-    h.GetXaxis().SetTitleOffset(1.1)
+    h.GetXaxis().SetTitleSize(26)
+    h.GetXaxis().SetTitleOffset(1.15)
     h.GetXaxis().SetLabelFont(43)
-    h.GetXaxis().SetLabelSize(14)
-    h.GetXaxis().SetNdivisions(513)
+    h.GetXaxis().SetLabelSize(21)
+    h.GetXaxis().SetNdivisions(510)
+    h.GetXaxis().SetTickSize(0.055)
+
     h.GetYaxis().SetTitleFont(43)
-    h.GetYaxis().SetTitleSize(18)
-    h.GetYaxis().SetTitleOffset(1.6)
+    h.GetYaxis().SetTitleSize(24)
+    h.GetYaxis().SetTitleOffset(1.55)
     h.GetYaxis().SetLabelFont(43)
-    h.GetYaxis().SetLabelSize(14)
+    h.GetYaxis().SetLabelSize(20)
     h.GetYaxis().SetNdivisions(505)
-    h.GetXaxis().SetTickSize(0.08)
-    h.GetYaxis().SetTickSize(0.045)
-    h.SetTitle("")
+    h.GetYaxis().SetTickSize(0.020)
+
+    h.SetTitle("")        
 
 def hist2d_style(h, xlabel, ylabel, zlabel):
 
@@ -93,53 +96,58 @@ def legend_style(legend):
     legend.SetBorderSize(0)
     legend.SetTextSize(0.04)
 
-
 def cms_labels():
     experiment = ROOT.TLatex()
     experiment.SetNDC(True)
-    experiment.SetTextSize(0.07)
-    experiment.SetTextFont(61)
+    experiment.SetTextFont(63)
+    experiment.SetTextSize(30)
+    experiment.SetTextAlign(11)
 
     extra = ROOT.TLatex()
     extra.SetNDC(True)
-    extra.SetTextFont(52)
-    extra.SetTextSize(0.044)
+    extra.SetTextFont(53)
+    extra.SetTextSize(22)
+    extra.SetTextAlign(11)
 
     lumi = ROOT.TLatex()
     lumi.SetNDC(True)
+    lumi.SetTextFont(43)
+    lumi.SetTextSize(22)
     lumi.SetTextAlign(31)
-    lumi.SetTextFont(42)
-    lumi.SetTextSize(0.044)
-    return experiment, extra, lumi
 
+    return experiment, extra, lumi
 
 def atlas_labels():
     experiment = ROOT.TLatex()
     experiment.SetNDC(True)
-    experiment.SetTextSize(0.055)
-    experiment.SetTextFont(72)
+    experiment.SetTextFont(73)
+    experiment.SetTextSize(30)
+    experiment.SetTextAlign(11)
 
     extra = ROOT.TLatex()
     extra.SetNDC(True)
-    extra.SetTextFont(42)
-    extra.SetTextSize(0.053)
+    extra.SetTextFont(43)
+    extra.SetTextSize(24)
+    extra.SetTextAlign(11)
 
     lumi = ROOT.TLatex()
     lumi.SetNDC(True)
-    lumi.SetTextFont(42)
-    lumi.SetTextSize(0.044)
+    lumi.SetTextFont(43)
+    lumi.SetTextSize(22)
+    lumi.SetTextAlign(11)
+
     return experiment, extra, lumi
 
 def scale_axis_fonts(h, scale=1.0, ratio=False):
     x, y = h.GetXaxis(), h.GetYaxis()
 
-    x.SetTitleSize((28 if ratio else 0) * scale)
-    x.SetLabelSize((22 if ratio else 0) * scale)
-    y.SetTitleSize(26 * scale)
-    y.SetLabelSize(22 * scale)
+    x.SetTitleSize((26 if ratio else 0) * scale)
+    x.SetLabelSize((21 if ratio else 0) * scale)
+    y.SetTitleSize(24 * scale)
+    y.SetLabelSize(20 * scale)
 
-    x.SetTitleOffset(1.10)
-    y.SetTitleOffset(1.50)
+    x.SetTitleOffset(1.15)
+    y.SetTitleOffset(1.55)
 
 def graph_style(
     graph,

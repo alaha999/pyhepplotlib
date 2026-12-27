@@ -121,10 +121,15 @@ class Plotter:
         print("Luminosity: ", self.lumi)
         print("PubStyle  : ", self.pubStyle)
 
-    def figure(self, canvName="can", w=800, h=800):
+    def figure(self, canvName="can", w=None, h=800):
+        if w is None:
+            w = 800 if self.pubStyle else 1080
+            
         self.canvas = ROOT.TCanvas(unique_name(canvName), "canvas", w, h)
+        self.canvas.SetCanvasSize(w, h)
         ROOT.gStyle.SetOptStat(0)
-        ratio_size = 0.30
+
+        ratio_size = 0.28        
         self.mainPad = ROOT.TPad(unique_name("mpad"), "mainpad", 0, ratio_size, 1, 1)
         ROOT.SetOwnership(self.mainPad, False)
         self.ratioPad = ROOT.TPad(unique_name("rpad"), "ratiopad", 0, 0, 1, ratio_size)
@@ -161,32 +166,40 @@ class Plotter:
         if self.canvas is None:
             return 1.0
         return max(0.75, min(1.5, min(self.canvas.GetWw() / 800., self.canvas.GetWh() / 800.)))
-
+    
     def _make_legend(self, n_entries=0, header=False):
         pos = self._legend_pos
-        if len(pos) == 4:  # Legacy: [x1, y1, x2, top]
-            x1, _, x2, top = pos
-        elif len(pos) == 3:  # [x1, top, x2]
-            x1, top, x2 = pos
-        else:
-            raise ValueError("legend pos must have 3 or 4 coordinates")
 
-        # The full box must be set in the TLegend constructor. Resizing it
-        # with SetY1NDC() after creation can leave the painted entries packed
-        # into the original 0.1-high box on some ROOT versions.
-        rows = math.ceil(n_entries / max(1, self._legend_col)) + int(header)
-        row_height = 0.055
-        available = max(0.02, top - 0.03)
-        height = min(available, rows * row_height + 0.012)
+        if len(pos) == 4:
+            x1, bottom, x2, top = pos
+        elif len(pos) == 3:
+            x1, top, x2 = pos
+            bottom = 0.03
+        else:
+            raise ValueError("Legend position requires 3 or 4 coordinates")
+
+        x2 = min(x2, 0.98)
+        top = min(top, 0.96)
+        bottom = max(bottom, 0.03)
+
+        if not 0. <= x1 < x2 <= 1. or not bottom < top:
+            raise ValueError("Invalid legend coordinates")
+
+        rows = max(1, math.ceil(n_entries / self._legend_col) + int(header))
+        row_height = max(0.045, 1.6 * self._legend_fontsize)
+        height = min(top - bottom, rows * row_height + 0.012)
+
         self._legend_top = top
         self.mainleg = ROOT.TLegend(x1, top - height, x2, top)
+
         legend_style(self.mainleg)
         self.mainleg.SetTextFont(42)
         self.mainleg.SetTextSize(self._legend_fontsize)
         self.mainleg.SetNColumns(self._legend_col)
-        self.mainleg.SetColumnSeparation(0.05)
-        self.mainleg.SetMargin(0.16)
-        self.ratioleg = None
+        self.mainleg.SetColumnSeparation(0.04)
+        self.mainleg.SetMargin(0.14)
+        
+        self.ratioleg = None    
 
     def _draw_frame_edges(self, pad):
         """Redraw thick frame edges above stack bars and error bands."""
@@ -468,7 +481,7 @@ class Plotter:
         rebin=1,
         unc_fstyle=3354,
         unc_fcolor=ROOT.kGray+2,
-        extraTextOffset=0.08,
+        extraTextOffset=None,
         sigLegStyle="lf",
         drawOption="HIST",
         sortLegend=True,
@@ -487,7 +500,14 @@ class Plotter:
         self.mainPad.Clear()
         self.ratioPad.Clear()
         self._reset_draw_state()
-        
+        # Keep the external legend outside the histogram frame.
+        right = 0.05 if self.pubStyle else 1. - self._legend_pos[0] + 0.00
+        if right >= 0.60:
+            raise ValueError("External legend starts too far to the left")
+        self.mainPad.SetRightMargin(right)
+        self.ratioPad.SetRightMargin(right)
+
+        # LogX or LogY
         self.mainPad.SetLogy(bool(logY))
         self.mainPad.SetLogx(bool(logX))
         self.ratioPad.SetLogx(bool(logX))
@@ -506,6 +526,7 @@ class Plotter:
         data = [item for item in work if item[2] and not item[1]]
         signals = [item for item in work if not item[1] and not item[2]]
 
+        # Background histograms
         backgrounds.sort(key=lambda item: item[3].Integral())
         if backgrounds:
             self.h_stack = ROOT.THStack(unique_name("stack"), "")
@@ -732,7 +753,7 @@ class Plotter:
         logY=False,
         logZ=False,
         option="COLZ",
-        extraTextOffset=0.16,
+        extraTextOffset=0.13,
     ):
         cfg = self.histogram2d
         
@@ -842,7 +863,7 @@ class Plotter:
 
     #DrawTGraph
     def DrawGraph(self, mode="graph", drawstyle="errors", ratio=False, reference=0,
-                  rebin=1, error="normal", extraTextOffset=0.17, logY=False, logX=False, ratio_logY=False):
+                  rebin=1, error="normal", extraTextOffset=0.13, logY=False, logX=False, ratio_logY=False):
 
         if mode not in ("graph", "efficiency"): raise ValueError(f"Unknown mode: {mode}")
         if not self.graphs: raise RuntimeError("No graphs registered. Call graph() first.")
@@ -905,7 +926,15 @@ class Plotter:
             self.mainPad = self.canvas
             self.ratioPad = None
             pad_style(self.mainPad, pubstyle=self.pubStyle)
-            
+
+        
+        # Keep the external legend outside the graph frame.
+        right = 0.05 if self.pubStyle else 1. - self._legend_pos[0] + 0.02
+        if right >= 0.60:
+            raise ValueError("External legend starts too far to the left")
+        self.mainPad.SetRightMargin(right)
+        if self.ratioPad is not None:
+            self.ratioPad.SetRightMargin(right)
         # Main panel
         main = self.mainPad
         main.cd()
@@ -997,49 +1026,56 @@ class Plotter:
         return self.canvas    
 
     #Experiment Label    
-    def _draw_experiment_label(self, extraTextOffset=0.18,pad=None):
+    def _draw_experiment_label(self, extraTextOffset=None, pad=None):
         pad = pad or self.mainPad
-        
+        pad.cd()
+
+        left = pad.GetLeftMargin()
+        right = 1. - pad.GetRightMargin()
+        top = 1. - pad.GetTopMargin()
+
         if self.experiment == "CMS":
             exp, extra, lumi = cms_labels()
-            y = 0.925
-            left = round(pad.GetLeftMargin(), 2)
-            right = round(pad.GetRightMargin(), 2)
+
+            x, y = left, top + 0.01
+            offset = 0.06 if extraTextOffset is None else extraTextOffset
+
+            exp.DrawLatexNDC(x, y, self.experiment)
+            extra.DrawLatexNDC(x + offset, y, str(self.extraText))
+            lumi.DrawLatexNDC(right, y, f"{self.lumi} fb^{{#minus1}} ({self.energy})")
+
+            caption_x = left + 0.025
+            caption_y = top - 0.065
+
         elif self.experiment == "ATLAS":
             exp, extra, lumi = atlas_labels()
-            y = 0.87 #0.825
-            left = round(pad.GetLeftMargin(), 2) + 0.03
-            right = round(pad.GetRightMargin(), 2)
-        else:
-            return
 
-        #Internal, Simulation Internal Text Position
-        # Minimum spacing between experiment and extra text
-        min_offset = 0.09 if self.experiment == "ATLAS" else 0.08
-        offset = max(extraTextOffset, min_offset)
-        if self.pubStyle:
-            extraTextOffset += 0.02
-        exp.DrawLatex(left, y, self.experiment)
-        extra.DrawLatex(left + offset, y, str(self.extraText))
+            x, y = left + 0.025, top - 0.065
+            offset = 0.095 if extraTextOffset is None else extraTextOffset
+
+            exp.DrawLatexNDC(x, y, self.experiment)
+            extra.DrawLatexNDC(x + offset, y, str(self.extraText))
+            lumi.DrawLatexNDC(x, y - 0.05, f"#sqrt{{s}} = {self.energy}, {self.lumi} fb^{{#minus1}}")
+
+            caption_x = x
+            caption_y = y - 0.10
+
+        else:
+            return self.canvas
 
         self._draw_objects.extend([exp, extra, lumi])
-
-        if self.experiment == "CMS":
-            lumi.SetTextAlign(31)
-            lumi.DrawLatex(1 - right, y, f"{self.lumi} fb^{{#minus1}} ({self.energy})")
-        else:
-            lumi.DrawLatex(left, y - 0.05, f"#sqrt{{s}} = {self.energy}, {self.lumi} fb^{{#minus1}}")
 
         for i, caption in enumerate(self.extraTextCaption):
             text = ROOT.TLatex()
             text.SetNDC(True)
-            text.SetTextSize(0.042 if self.experiment == "ATLAS" else 0.044)
-            text.SetTextFont(42)
-            text.DrawLatex(left, y - (i + 2) * 0.05, caption)
+            text.SetTextFont(43)
+            text.SetTextSize(22)
+            text.SetTextAlign(11)
+            text.DrawLatexNDC(caption_x, caption_y - i * 0.05, caption)
             self._draw_objects.append(text)
 
         return self.canvas
-
+    
     def pieChart(self, savefig=None, title="", labelSize=0.03,
                  radius=0.25, angle=0, w=700, h=600,
                  extraTextOffset=0.18, option="",
