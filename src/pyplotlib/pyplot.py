@@ -50,7 +50,7 @@ def style(experiment="CMS", lumi=0, year=0, energy="13 TeV", extraText="Internal
         _apply_style(_plot)
 
 
-def figure(canvName="can", w=800, h=600):
+def figure(canvName="can", w=None, h=800):
     global _plot
 
     if _plot is not None: _plot.close()
@@ -81,9 +81,9 @@ def zaxis(label="Events", zrange=None):
 def ratio_axis(label="obs/exp", yrange=None):
     _get_plot().set_yaxis_ratio(label, yrange)
 
-def legend(pos=[0.70, 0.01, 0.92, 0.86], fontsize=0.03, col=1):
+def legend(pos=None, fontsize=0.03, col=1):
     _get_plot().legend(pos, fontsize, col)
-
+    
 def caption(text):
     _get_plot().set_extraTextCaption(text)
 
